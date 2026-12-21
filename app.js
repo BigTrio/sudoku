@@ -9,7 +9,7 @@
     set(k, v) { try { localStorage.setItem('sudoku.' + k, JSON.stringify(v)); } catch (e) { /* voll oder gesperrt */ } }
   };
 
-  let settings = Object.assign({ showErrors: true, highlight: true, autoNotes: true, theme: 'light' }, store.get('settings', {}));
+  let settings = Object.assign({ showErrors: true, highlight: true, autoNotes: true, theme: 'light', fullscreen: true }, store.get('settings', {}));
   const darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   function applyTheme() {
     const dark = settings.theme === 'dark' || (settings.theme === 'auto' && darkQuery && darkQuery.matches);
@@ -291,9 +291,13 @@
       themes.map(([k, l]) => '<button data-theme-choice="' + k + '" aria-pressed="' + (settings.theme === k) + '">' + l + '</button>').join('') + '</div></div>' +
       row('showErrors', 'Fehler anzeigen', 'Falsche Zahlen orange markieren') +
       row('highlight', 'Hervorheben', 'Zeile, Spalte, Block und gleiche Zahlen markieren') +
+      row('fullscreen', 'Vollbild', 'Navigationsleiste und Statusleiste des Handys ausblenden') +
       row('autoNotes', 'Notizen aufräumen', 'Notizen automatisch entfernen, wenn eine Zahl gesetzt wird'));
     $('page-body').querySelectorAll('input[data-setting]').forEach((inp) => {
-      inp.addEventListener('change', () => { settings[inp.dataset.setting] = inp.checked; store.set('settings', settings); });
+      inp.addEventListener('change', () => {
+        settings[inp.dataset.setting] = inp.checked; store.set('settings', settings);
+        if (inp.dataset.setting === 'fullscreen') { if (inp.checked) goFullscreen(); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+      });
     });
     $('page-body').querySelectorAll('[data-theme-choice]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -341,6 +345,15 @@
     if (mv) { sel = sel < 0 ? 0 : Math.min(80, Math.max(0, sel + mv)); render(); cells[sel].focus(); e.preventDefault(); }
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+
+  // ---------- Vollbild (blendet die Android-Leisten aus) ----------
+  function goFullscreen() {
+    const el = document.documentElement;
+    if (!settings.fullscreen || document.fullscreenElement || !el.requestFullscreen) return;
+    if (window.matchMedia && !window.matchMedia('(pointer: coarse)').matches) return; // nur auf Touch-Geräten
+    el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  }
+  document.addEventListener('pointerup', goFullscreen, true);
 
   // ---------- Offline-Unterstützung ----------
   if ('serviceWorker' in navigator && location.protocol === 'https:') {

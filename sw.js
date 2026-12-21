@@ -1,5 +1,5 @@
-/* Offline-Cache: Bei neuer Version VERSION hochzählen. */
-const VERSION = 'sudoku-v3';
+/* Offline-Cache: Netz zuerst (immer aktuell), ohne Netz aus dem Cache. Bei neuer Version VERSION hochzählen. */
+const VERSION = 'sudoku-v4';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'sudoku.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 self.addEventListener('install', (e) => {
@@ -10,6 +10,11 @@ self.addEventListener('activate', (e) => {
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request)));
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith(
+    fetch(e.request).then((res) => {
+      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
+      return res;
+    }).catch(() => caches.match(e.request, { ignoreSearch: true }))
+  );
 });
