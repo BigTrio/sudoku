@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6F4EF">
+<meta name="description" content="Sudoku auf Deutsch, mit drei Schwierigkeitsgraden und erklärten Tipps.">
+<title>Sudoku</title>
+<meta name="claude:search" content="Ein Sudoku-Spiel auf Deutsch für das Handy. Man wählt Leicht, Mittel oder Schwer, trägt Zahlen und Notizen ein und bekommt Tipps, die den Lösungsweg in Worten erklären. Ruhiges, helles Design mit blauem Akzent. Auch bekannt als Zahlenrätsel oder Logikrätsel.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+
+  <!-- Start -->
+  <section id="screen-start" class="screen">
+    <header class="start-head">
+      <h1>Sudoku</h1>
+      <p class="muted">Schön, dass du da bist.</p>
+    </header>
+    <div id="resume" class="card resume" hidden>
+      <div class="row-between">
+        <span class="overline">Angefangenes Spiel</span>
+        <span id="resume-time" class="muted tabular"></span>
+      </div>
+      <div id="resume-title" class="resume-title"></div>
+      <div class="progress"><div id="resume-bar"></div></div>
+      <button class="btn primary" data-action="resume">Weiterspielen</button>
+    </div>
+    <h2 class="overline">Neues Spiel</h2>
+    <div class="levels">
+      <button class="level" data-level="leicht"><span class="dots" data-n="1"></span><span class="level-text"><b>Leicht</b><small>Zum Aufwärmen</small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="level" data-level="mittel"><span class="dots" data-n="2"></span><span class="level-text"><b>Mittel</b><small>Für jeden Tag</small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="level" data-level="schwer"><span class="dots" data-n="3"></span><span class="level-text"><b>Schwer</b><small>Für Knobel-Profis</small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+    <nav class="bottom-nav">
+      <button data-action="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Statistik</button>
+      <button data-action="help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg>Anleitung</button>
+      <button data-action="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Einstellungen</button>
+    </nav>
+  </section>
+
+  <!-- Spiel -->
+  <section id="screen-game" class="screen" hidden>
+    <header class="game-head">
+      <button class="icon-btn" data-action="home" aria-label="Zurück zum Start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div class="game-title"><b id="game-level"></b><span id="game-time" class="muted tabular">00:00</span></div>
+      <button class="icon-btn" data-action="pause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg></button>
+    </header>
+    <div class="game-info muted"><span id="info-mistakes">Fehler: 0</span><span id="info-hints">Tipps: 0</span></div>
+    <div class="board-wrap">
+      <div id="board" class="board" role="grid" aria-label="Sudoku-Spielfeld"></div>
+      <div id="pause-cover" class="pause-cover" hidden>
+        <p>Pause</p>
+        <button class="btn primary" data-action="unpause">Weiterspielen</button>
+      </div>
+    </div>
+    <div class="tools">
+      <button class="tool" data-action="undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Zurück</button>
+      <button class="tool" data-action="erase"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20H8l-5-5 10-10 8 8-7 7M9 9l7 7"/></svg>Löschen</button>
+      <button class="tool" id="notes-btn" data-action="notes" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"/></svg><span id="notes-label">Notizen</span></button>
+      <button class="tool hint" data-action="hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>Tipp</button>
+    </div>
+    <div id="pad" class="pad"></div>
+  </section>
+
+  <!-- Geschafft -->
+  <section id="screen-win" class="screen win" hidden>
+    <div class="win-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h1>Geschafft!</h1>
+    <p id="win-sub" class="muted"></p>
+    <div class="win-stats">
+      <div><b id="win-time"></b><small>Zeit</small></div>
+      <div><b id="win-hints"></b><small id="win-hints-label">Tipps</small></div>
+      <div><b id="win-mistakes"></b><small>Fehler</small></div>
+    </div>
+    <p id="win-best" class="win-best"></p>
+    <div class="win-actions">
+      <button class="btn primary" data-action="again">Nächstes Rätsel</button>
+      <button class="btn secondary" data-action="home">Zum Start</button>
+    </div>
+  </section>
+
+  <!-- Infoseiten -->
+  <section id="screen-page" class="screen page" hidden>
+    <header class="game-head">
+      <button class="icon-btn" data-action="home" aria-label="Zurück zum Start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div class="game-title"><b id="page-title"></b></div>
+      <span class="icon-spacer"></span>
+    </header>
+    <div id="page-body" class="page-body"></div>
+  </section>
+
+  <!-- Tipp-Blatt -->
+  <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
+  <div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+    <span class="grabber"></span>
+    <div class="sheet-tags"><span class="tag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>Tipp</span><span id="sheet-tech" class="muted small"></span></div>
+    <h2 id="sheet-title"></h2>
+    <div id="sheet-pre"></div>
+    <div id="sheet-facts" class="facts"></div>
+    <p id="sheet-text"></p>
+    <div class="sheet-actions">
+      <button class="btn secondary" data-action="hint-self" id="sheet-self">Selbst eintragen</button>
+      <button class="btn primary" data-action="hint-apply" id="sheet-apply"></button>
+    </div>
+  </div>
+
+  <div id="confirm" class="busy" role="alertdialog" aria-modal="true" aria-labelledby="confirm-text" hidden>
+    <div class="card confirm-card">
+      <p id="confirm-text">Du hast noch ein angefangenes Spiel. Soll es durch ein neues ersetzt werden?</p>
+      <div class="sheet-actions">
+        <button class="btn secondary" data-action="confirm-no">Abbrechen</button>
+        <button class="btn primary" data-action="confirm-yes" id="confirm-yes">Neues Spiel</button>
+      </div>
+    </div>
+  </div>
+  <div id="busy" class="busy" hidden><div class="spinner"></div><p>Rätsel wird erstellt …</p></div>
+</main>
+<script src="sudoku.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
