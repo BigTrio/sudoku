@@ -232,6 +232,47 @@
     return '';
   }
 
+  // Freie Felder einer Einheit, außer den angegebenen.
+  const others = (g, u, except) => u.cells.filter((i) => !g[i] && !except.includes(i));
+
+  /* Nur die Ausschluss-Schritte, auf denen der Tipp wirklich beruht, in ihrer Reihenfolge.
+     needs: Paare [Feld, Ziffer], die ausgeschlossen sein müssen. Direkt sichtbare Ausschlüsse brauchen keinen Schritt. */
+  function neededSteps(g, steps, needs) {
+    const vis = initCands(g), used = new Set();
+    const need = (i, d) => {
+      if (!(vis[i] & (1 << d))) return;
+      const n = steps.findIndex((s) => s.elims.some(([c, x]) => c === i && x === d));
+      if (n < 0 || used.has(n)) return;
+      used.add(n);
+      const s = steps[n];
+      if (s.tech === 'pointing') others(g, s.box, s.cells).forEach((c) => need(c, s.digit));
+      else if (s.tech === 'claiming') others(g, s.line, s.cells).forEach((c) => need(c, s.digit));
+      else if (s.tech === 'nakedPair') s.cells.forEach((c) => digitsOf(vis[c]).filter((x) => !s.digits.includes(x)).forEach((x) => need(c, x)));
+      else others(g, s.unit, s.cells).forEach((c) => s.digits.forEach((x) => need(c, x)));
+    };
+    needs.forEach(([i, d]) => need(i, d));
+    return steps.filter((_, n) => used.has(n));
+  }
+
+  // Welche bereits stehenden d sperren die Felder? Möglichst wenige, jedes Feld wird einmal gezählt.
+  function blockers(g, cells, d) {
+    const out = [];
+    let open = cells.slice();
+    while (open.length) {
+      let best = -1, hit = [];
+      for (let i = 0; i < 81; i++) {
+        if (g[i] !== d) continue;
+        const h = open.filter((c) => PEERS[i].includes(c));
+        if (h.length > hit.length) { best = i; hit = h; }
+      }
+      if (best < 0) break;
+      out.push({ cell: best, count: hit.length });
+      open = open.filter((c) => !hit.includes(c));
+    }
+    return out;
+  }
+  const fields = (n) => n === 1 ? '1 Feld' : n + ' Felder';
+
   /* values: aktuelles Gitter (Vorgaben + Eingaben), solution: Lösung.
      Gibt ein Tipp-Objekt zurück: {cell, digit, kind, title, technique, facts[], text, pre[], highlight[]} */
   function hint(values, solution) {
@@ -245,14 +286,17 @@
         };
       }
     }
-    const g = values.slice(), cm = initCands(g), pre = [];
+    const g = values.slice(), cm = initCands(g), steps = [];
     for (let guard = 0; guard < 50; guard++) {
       const s = findStep(g, cm);
       if (!s) break;
-      if (s.type === 'elim') { pre.push(explainElim(s)); applyStep(g, cm, s); continue; }
+      if (s.type === 'elim') { steps.push(s); applyStep(g, cm, s); continue; }
       const i = s.cell, d = s.digit;
       const rowU = UNITS[ROW(i)], colU = UNITS[9 + COL(i)], boxU = UNITS[18 + BOX(i)];
+      // Zahlen, die nach Zeile, Spalte und Block im gelben Feld noch möglich aussehen
+      const also = digitsOf(candMask(g, i) & ~(1 << d));
       if (s.type === 'naked') {
+        const pre = neededSteps(g, steps, also.map((x) => [i, x])).map(explainElim);
         return {
           kind: 'place', cell: i, digit: d, pre, technique: 'Einziger Kandidat',
           title: 'Ins gelbe Feld passt nur eine Zahl.',
@@ -261,15 +305,24 @@
             { where: 'Spalte ' + (COL(i) + 1) + ' hat schon', nums: present(g, colU.cells).join(' · ') },
             { where: 'Block hat schon', nums: present(g, boxU.cells).join(' · ') }
           ],
-          text: pre.length ? 'Nach dieser Überlegung bleibt von 1 bis 9 nur die ' + d + ' übrig.' : 'Damit bleibt von 1 bis 9 nur die ' + d + ' übrig.',
+          text: pre.length ? 'Damit bleiben zunächst ' + list(digitsOf(candMask(g, i))) + '. ' + (also.length === 1 ? 'Die ' + also[0] + ' fällt' : list(also) + ' fallen') +
+            ' durch die Überlegung oben weg. Also gehört hier die ' + d + ' hin.' : 'Damit bleibt von 1 bis 9 nur die ' + d + ' übrig.',
           highlight: [...new Set([...rowU.cells, ...colU.cells, ...boxU.cells])]
         };
       }
+      const rest = others(g, s.unit, [i]);
+      const seen = rest.filter((c) => !(candMask(g, c) & (1 << d))), viaPre = rest.length - seen.length;
+      const pre = neededSteps(g, steps, rest.map((c) => [c, d])).map(explainElim);
+      const facts = blockers(g, seen, d).map((b) => ({ where: 'Die ' + d + ' in ' + cellName(b.cell), nums: 'sperrt ' + fields(b.count) }));
+      if (viaPre) facts.push({ where: 'Die Überlegung oben', nums: 'sperrt ' + fields(viaPre) });
+      const where = cap(inUnit(s.unit));
       return {
         kind: 'place', cell: i, digit: d, pre, technique: 'Einziger Platz',
-        title: 'Die ' + d + ' hat hier nur einen Platz.',
-        facts: [],
-        text: cap(inUnit(s.unit)) + ' fehlt noch die ' + d + '. In allen anderen freien Feldern ist sie schon ausgeschlossen, weil dort in derselben Zeile, Spalte oder im selben Block bereits eine ' + d + ' steht. Also muss sie ins gelbe Feld.',
+        title: where + ' hat die ' + d + ' nur einen Platz.',
+        facts,
+        text: 'Also muss die ' + d + ' ins gelbe Feld.' +
+          (also.length ? ' ' + (also.length === 1 ? 'Die ' + also[0] + ' sieht' : list(also) + ' sehen') +
+            ' hier zwar auch möglich aus, aber dann hätte die ' + d + ' ' + inUnit(s.unit) + ' keinen Platz mehr.' : ''),
         highlight: s.unit.cells, sameDigit: d
       };
     }

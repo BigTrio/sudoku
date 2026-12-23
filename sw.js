@@ -1,5 +1,5 @@
 /* Offline-Cache: Netz zuerst (immer aktuell), ohne Netz aus dem Cache. Bei neuer Version VERSION hochzählen. */
-const VERSION = 'sudoku-v4';
+const VERSION = 'sudoku-v5';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'sudoku.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 self.addEventListener('install', (e) => {

@@ -212,12 +212,23 @@
     game.hints++; save();
     $('sheet').hidden = false; $('sheet-backdrop').hidden = false;
     render();
-    $('sheet-apply').focus();
+    liftBoard(h.cell);
+    $('sheet-apply').focus({ preventScroll: true });
+  }
+  // Schiebt das Spielfeld hoch, damit das Tipp-Fenster das gelbe Feld nicht verdeckt.
+  function liftBoard(cell) {
+    const screen = $('screen-game');
+    screen.style.transform = '';
+    const top = window.innerHeight - $('sheet').offsetHeight - 8;
+    const b = board.getBoundingClientRect(), c = cells[cell].getBoundingClientRect();
+    const shift = Math.max(0, Math.min(b.bottom - top, b.top - 8), c.bottom - top);
+    if (shift) screen.style.transform = 'translateY(' + -Math.ceil(shift) + 'px)';
   }
   function closeHint(apply) {
     const h = currentHint;
     currentHint = null;
     $('sheet').hidden = true; $('sheet-backdrop').hidden = true;
+    $('screen-game').style.transform = '';
     if (apply && h) {
       snapshot();
       if (h.kind === 'wrong') { game.values[h.cell] = 0; game.notes[h.cell] = 0; }
